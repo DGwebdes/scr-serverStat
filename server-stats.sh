@@ -96,11 +96,13 @@ check_disk(){
 # Top 5 processes by memory.
 top_5_mem(){
 	echo "Top 5 processes by memory"
+	ps aux --sort=-%mem --no-headers | head -n 5
 }
 
 # Top 5 processes by CPU
 top_5_cpu(){
 	echo "Top 5 processes by cpu"
+	ps aux --sort=-%cpu --no-headers | head -n 5
 }
 
 helper_info(){
