@@ -76,7 +76,21 @@ check_mem(){
 
 # Total Disk (free vs used)
 check_disk(){
-	echo "Hello Disk"
+	# Fetch information from the provided mounted disk "/" as default for now
+	read -r filesys total used avail use_percent mounted_at <<< "$(df -B1 / | awk 'NR==2 { print $1, $2, $3, $4, $5, $6 }')"
+	echo "fs: $filesys"
+	echo "Total: $total"
+	echo "used: $used"
+	echo "Available: $avail"
+	echo "Percent: $use_percent"
+	echo "Mounted: $mounted_at"
+
+	# Converting from Bytes to human readable formats
+	total_gb=$(awk -v totalg="$total" 'BEGIN { printf "%.2f", totalg / 1024 / 1024 / 1024 }')
+	used_gb=$(awk -v usedg="$used" 'BEGIN { printf "%.2f", usedg / 1024 / 1024 / 1024 }')
+	avail_gb=$(awk -v availg="$avail" 'BEGIN { printf "%.2f", availg / 1024 / 1024 / 1024 }')
+
+	echo "Converted: $total_gb; $used_gb; $avail_gb;"
 }
 
 # Top 5 processes by memory.
@@ -94,7 +108,7 @@ helper_info(){
 }
 
 # Script runs from here with options
-#
+# Return if no options were provided
 if [[ $# -eq 0 ]]; then
 	helper_info
 	exit 1
