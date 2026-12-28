@@ -1,6 +1,7 @@
 #!/bin/bash 
 
 echo "Checking the status of the server resources"
+echo 
 check_cpu(){
 	# Total CPU usage
 	read -r cpu user nice system idle iowait irq softirq steal guest guest_nice < /proc/stat
@@ -104,9 +105,28 @@ top_5_cpu(){
 	echo "Top 5 processes by cpu"
 	ps aux --sort=-%cpu --no-headers | head -n 5
 }
+sys_info(){
+	echo "Uptime results:"
+	uptime
+	echo
+	echo "Who is logged"
+	who
+	echo 
+	echo "OS Version"
+	uname -a
+}
 
 helper_info(){
-	echo "Script usage: $(basename $0) [-c] [-m] [-d] [-t <cpu|memory>]"
+	echo """
+		Script usage: $(basename $0) [-c] [-m] [-d] [-s] [-t <cpu|memory>]
+			
+		-c		To monitor CPU usage over time. It will block the rest of the script.
+		-d		To report disk space usage.
+		-m		To report memory usage
+		-t		To fetch the top 5 processes. Takes one of two options [cpu] or [memory], and report accordingly.
+		-h		Displays this message
+		-s		Overall system helpful information
+	"""
 }
 
 # Script runs from here with options
@@ -116,7 +136,7 @@ if [[ $# -eq 0 ]]; then
 	exit 1
 fi
 
-while getopts ':hcmdt:' OPTION; do
+while getopts ':hcmdst:' OPTION; do
 	case "$OPTION" in
 		c)
 			echo "Checking CPU usage"
@@ -130,13 +150,16 @@ while getopts ':hcmdt:' OPTION; do
 			echo "Checking Disk usage"
 			check_disk
 			;;
+		s)
+			echo "System information"
+			sys_info
+			;;
 		t)
 			tvalue="$OPTARG"
-			if [[ $OPTARG = "memory" ]]
-			then
+			
+			if [[ "$OPTARG" = "memory" ]]; then
 				top_5_mem
-			elif [[ $OPTARG = "cpu" ]]
-			then
+			elif [[ "$OPTARG" = "cpu" ]]; then
 				top_5_cpu
 			else
 				echo "The arg value is invalid: $OPTARG"
@@ -147,10 +170,23 @@ while getopts ':hcmdt:' OPTION; do
 			exit 0;
 			;;
 		\?)
-			echo "Invalid Option -h for usage information" >&2
+			echo "Invalid Option. Use -h for usage information" >&2
 			exit 1
 			;;
+		:)
+			echo "Error: -${OPTARG} requires argument"
+			;;
+#		*)
+#			echo "Invalid Option. Use -h for help"
+#			exit 1
+#			;;
 	esac
 done
+shift $((OPTIND -1))
+
+if (( $# > 0)); then
+	echo "Error: unexpected arguments: $*" >&2
+	exit 1
+fi
 
 # Optional: OS version, load average, logged in users, failed login attempts, uptime.
