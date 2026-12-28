@@ -6,10 +6,10 @@ check_cpu(){
 	# Total CPU usage
 	read -r cpu user nice system idle iowait irq softirq steal guest guest_nice < /proc/stat
 
-	cpu_last_sum=$((user + nice + system + idle + iowait + irq + softirq + steal))
-	cpu_last_idle=$((idle + iowait))
-
-	while :; do
+	local cpu_last_sum=$((user + nice + system + idle + iowait + irq + softirq + steal))
+	local cpu_last_idle=$((idle + iowait))
+	declare -i timer=10
+	while [[ $timer > 0 ]]; do
 		sleep 1
 
 		# Current CPU snapshot
@@ -40,6 +40,8 @@ check_cpu(){
 		cpu_last_sum=$cpu_sum
 		cpu_last_idle=$cpu_idle
 
+
+		timer=timer-1
 	done
 }
 
@@ -67,31 +69,56 @@ check_mem(){
 
 	usage_gb=$(awk -v mem="$mem_usage" 'BEGIN { printf "%.2f", mem / 1024 / 1024 }')
 	
-	echo "Total: $total_gb GiB."
-	echo "Free: $free_gb GiB."
-	echo "Available: $avail_gb GiB."
-	echo "Usage: $usage_gb GiB."
+	echo """
+	Total: $total_gb GiB.
+	Free: $free_gb GiB.
+	Available: $avail_gb GiB.
+	Usage: $usage_gb GiB.
+	"""
 
 	echo "$(date '+%H:%M:%S') Memory: ${pct}%"
 }
 
 # Total Disk (free vs used)
 check_disk(){
-	# Fetch information from the provided mounted disk "/" as default for now
-	read -r filesys total used avail use_percent mounted_at <<< "$(df -B1 / | awk 'NR==2 { print $1, $2, $3, $4, $5, $6 }')"
-	echo "fs: $filesys"
-	echo "Total: $total"
-	echo "used: $used"
-	echo "Available: $avail"
-	echo "Percent: $use_percent"
-	echo "Mounted: $mounted_at"
+	# Fetch information from the provided mounted disk passed as the argument of -d
+	# 
+	local mntfs="$1"
+	read -r filesys total used avail use_percent mounted_at <<< "$(df -B1 "$mntfs" | awk 'NR==2 { print $1, $2, $3, $4, $5, $6 }')"
 
+	echo """
+	fs: $filesys
+	Total: $total
+	Used: $used
+	Available: $avail
+	Percent: $use_percent
+	Mounted at: $mounted_at
+	Path Provided: $mntfs
+	"""
+	
 	# Converting from Bytes to human readable formats
 	total_gb=$(awk -v totalg="$total" 'BEGIN { printf "%.2f", totalg / 1024 / 1024 / 1024 }')
 	used_gb=$(awk -v usedg="$used" 'BEGIN { printf "%.2f", usedg / 1024 / 1024 / 1024 }')
 	avail_gb=$(awk -v availg="$avail" 'BEGIN { printf "%.2f", availg / 1024 / 1024 / 1024 }')
+	echo
+	echo "Converted to GiB:"
+	echo "Total: $total_gb GiB; Used: $used_gb GiB; Available: $avail_gb GiB;"
+}
 
-	echo "Converted: $total_gb; $used_gb; $avail_gb;"
+disk_io(){
+	# TODO:
+	# 
+	# Get the target device from $1 argument
+	#
+	targdev="$1"
+	read -r read_s written_s time_io <<< "$(awk -v tmptarg="$targdev" '$3==tmptarg { print $6, $10, $13 }' /proc/diskstats )"
+	echo """
+	Read: $read_s;
+	Written: $written_s 
+	IOTime: $time_io
+	"""
+	echo
+	echo "Target: $targdev"
 }
 
 # Top 5 processes by memory.
@@ -120,8 +147,9 @@ helper_info(){
 	echo """
 		Script usage: $(basename $0) [-c] [-m] [-d] [-s] [-t <cpu|memory>]
 			
-		-c		To monitor CPU usage over time. It will block the rest of the script.
-		-d		To report disk space usage.
+		-c		To monitor CPU usage over time. It will block the rest of the script for about 10sec.
+		-d		To report disk space usage. Takes one argument, the mounted device to inspect.
+		-i		To report disk I/O Activity. Takes one argument, the partition to inspect, passed as <sda#>
 		-m		To report memory usage
 		-t		To fetch the top 5 processes. Takes one of two options [cpu] or [memory], and report accordingly.
 		-h		Displays this message
@@ -136,7 +164,7 @@ if [[ $# -eq 0 ]]; then
 	exit 1
 fi
 
-while getopts ':hcmdst:' OPTION; do
+while getopts ':hcmi:d:st:' OPTION; do
 	case "$OPTION" in
 		c)
 			echo "Checking CPU usage"
@@ -148,7 +176,14 @@ while getopts ':hcmdst:' OPTION; do
 			;;
 		d)
 			echo "Checking Disk usage"
-			check_disk
+			dvalue="$OPTARG"
+
+			check_disk "$dvalue"
+			;;
+		i)
+			echo "Check Disk I/O"
+			ivalue="$OPTARG"
+			disk_io "$ivalue"
 			;;
 		s)
 			echo "System information"
@@ -176,17 +211,12 @@ while getopts ':hcmdst:' OPTION; do
 		:)
 			echo "Error: -${OPTARG} requires argument"
 			;;
-#		*)
-#			echo "Invalid Option. Use -h for help"
-#			exit 1
-#			;;
 	esac
 done
 shift $((OPTIND -1))
 
 if (( $# > 0)); then
-	echo "Error: unexpected arguments: $*" >&2
+	echo "Error: unexpected arguments: $*; Use -h for usage information" >&2
 	exit 1
 fi
 
-# Optional: OS version, load average, logged in users, failed login attempts, uptime.
