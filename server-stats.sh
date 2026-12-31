@@ -1,6 +1,13 @@
 #!/bin/bash 
 
-echo "Checking the status of the server resources"
+#### COLORS 
+RED='\033[2;31m'
+GREEN='\033[1;32m'
+YELLOW='\033[1;7;33m'
+BLUE='\033[0;3;4;34m'
+RESET='\033[0m'
+
+echo -e "${YELLOW}Checking the status of the server resources ${RESET}"
 echo 
 check_cpu(){
 	# Total CPU usage
@@ -41,7 +48,7 @@ check_cpu(){
 		cpu_last_idle=$cpu_idle
 
 
-		timer=timer-1
+		timer=$((timer-1))
 	done
 }
 
@@ -106,9 +113,7 @@ check_disk(){
 }
 
 disk_io(){
-	# TODO:
-	# 
-	# Get the target device from $1 argument
+	# Get the target device from $1 argument (expected as sda#)
 	#
 	targdev="$1"
 	read -r read_s written_s time_io <<< "$(awk -v tmptarg="$targdev" '$3==tmptarg { print $6, $10, $13 }' /proc/diskstats )"
@@ -117,6 +122,7 @@ disk_io(){
 	Written: $written_s 
 	IOTime: $time_io
 	"""
+
 	echo
 	echo "Target: $targdev"
 }
@@ -133,22 +139,22 @@ top_5_cpu(){
 	ps aux --sort=-%cpu --no-headers | head -n 5
 }
 sys_info(){
-	echo "Uptime results:"
+	echo -e "${BLUE}Uptime results:${RESET}"
 	uptime
 	echo
-	echo "Who is logged"
+	echo -e "${BLUE}Who is logged${RESET}"
 	who
 	echo 
-	echo "OS Version"
+	echo -e "${BLUE}OS Version${RESET}"
 	uname -a
 }
 
 helper_info(){
-	echo """
-		Script usage: $(basename $0) [-c] [-m] [-d] [-s] [-t <cpu|memory>]
+	echo -e """
+		${GREEN}Script usage: $(basename $0) [-c] [-m] [-d] [-s] [-t <cpu|memory>] ${RESET}
 			
-		-c		To monitor CPU usage over time. It will block the rest of the script for about 10sec.
-		-d		To report disk space usage. Takes one argument, the mounted device to inspect.
+		-c		To monitor CPU usage over time. It will block the rest of the script for about 10s by default.
+		-d		To report disk space usage. Takes one argument, the mounted device to inspect passed as </path-following-leading-slash>
 		-i		To report disk I/O Activity. Takes one argument, the partition to inspect, passed as <sda#>
 		-m		To report memory usage
 		-t		To fetch the top 5 processes. Takes one of two options [cpu] or [memory], and report accordingly.
@@ -167,15 +173,15 @@ fi
 while getopts ':hcmi:d:st:' OPTION; do
 	case "$OPTION" in
 		c)
-			echo "Checking CPU usage"
+			echo -e "Checking ${BLUE}CPU${RESET} usage"
 			check_cpu
 			;;
 		m)
-			echo "Checking Memory usage"
+			echo -e "Checking ${BLUE}Memory${RESET} usage"
 			check_mem
 			;;
 		d)
-			echo "Checking Disk usage"
+			echo -e "Checking ${BLUE}Disk${RESET} usage"
 			dvalue="$OPTARG"
 
 			check_disk "$dvalue"

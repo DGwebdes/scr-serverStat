@@ -34,8 +34,12 @@ You can monitor:
 - [x] CPU usage
 - [x] Memory usage
 - [x] Disk Space (used and free)
-- [ ] Disk I/O Activity
+- [v] Disk I/O Activity [Partially done]
 - [x] Basic System Information - uptime, os version, etc.
 - [x] Top 5 processes, filtered by memory or cpu usage
 
 ---
+
+
+_Inspired by:_
+[Roadmap.sh](https://roadmap.sh/projects/server-stats)
